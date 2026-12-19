@@ -1,67 +1,67 @@
-/*
-  Smart Solar AI - Phase 1: Arduino Uno simulator
-  Hardware (8 jumper wires, breadboard power rails):
-    Arduino 5V -> (+) rail, Arduino GND -> (-) rail
-    DHT22 module:  10e (+) -> (+) rail, 12e (-) -> (-) rail, 11e (OUT) -> D2
-    Potentiometer: 20e -> (+) rail, 22e -> (-) rail, 21e middle (wiper) -> A0
-                   The potentiometer simulates solar irradiance.
-  Libraries (install via Arduino IDE Library Manager):
-    - DHT sensor library (by Adafruit)
-    - Adafruit Unified Sensor (dependency)
-*/
+// Smart Solar AI - Phase 1
+// Uno simulator: potentiometer = sunlight, DHT22 = temp + humidity.
+// Prints estimated panel power over Serial as CSV.
+//
+// Wiring:
+//   5V -> (+) rail, GND -> (-) rail
+//   DHT22: + to (+) rail, OUT to D2, - to (-) rail
+//   Potentiometer: sides to (+) and (-) rails, middle pin to A0
+//
+// Libraries: DHT sensor library + Adafruit Unified Sensor
 
 #include <DHT.h>
 
-#define DHT_PIN   2
-#define DHT_TYPE  DHT22
-#define POT_PIN   A0
+#define DHT_PIN 2
+#define POT_PIN A0
 
-// Change this to your (simulated) panel rating later.
-const float PANEL_RATED_W   = 100.0;  // watts at 1000 W/m2, 25 C
-const float TEMP_COEFF      = -0.004; // -0.4% per degree C above 25 C
-const float MAX_IRRADIANCE  = 1000.0; // W/m2 at full potentiometer turn
+DHT dht(DHT_PIN, DHT22);
 
-DHT dht(DHT_PIN, DHT_TYPE);
+float panelWatts = 100.0;   // my assumed panel size, change later
+float maxSun = 1000.0;      // W/m2 when pot is turned fully
 
-float readPotAveraged() {
-  long sum = 0;
+// average a few readings, pot value jumps around otherwise
+float readPot() {
+  long total = 0;
   for (int i = 0; i < 10; i++) {
-    sum += analogRead(POT_PIN);
+    total += analogRead(POT_PIN);
     delay(2);
   }
-  return sum / 10.0;
+  return total / 10.0;
 }
 
 void setup() {
   Serial.begin(115200);
   dht.begin();
-  Serial.println("Smart Solar AI - Uno simulator starting");
+  Serial.println("Smart Solar AI starting...");
   Serial.println("Temp_C,Humidity_%,Irradiance_Wm2,Est_Power_W");
 }
 
 void loop() {
   float humidity = dht.readHumidity();
-  float tempC    = dht.readTemperature();
-  float potRaw   = readPotAveraged();              // 0..1023 (pot on 5V rail)
-  float irradiance = (potRaw / 1023.0) * MAX_IRRADIANCE;
+  float temp = dht.readTemperature();
 
-  if (isnan(humidity) || isnan(tempC)) {
-    Serial.println("DHT22 read failed - check OUT->D2, +->5V rail, -->GND rail");
+  if (isnan(humidity) || isnan(temp)) {
+    Serial.println("DHT22 not responding, check wiring");
     delay(2000);
     return;
   }
 
-  float tempFactor = 1.0 + TEMP_COEFF * (tempC - 25.0);
-  if (tempFactor < 0) tempFactor = 0;
-  float estPower = PANEL_RATED_W * (irradiance / 1000.0) * tempFactor;
+  float pot = readPot();                       // 0 to 1023
+  float irradiance = pot / 1023.0 * maxSun;    // W/m2
 
-  Serial.print(tempC, 1);
+  // panels lose about 0.4% power for every degree above 25
+  float tempFactor = 1.0 - 0.004 * (temp - 25.0);
+  if (tempFactor < 0) tempFactor = 0;
+
+  float power = panelWatts * (irradiance / 1000.0) * tempFactor;
+
+  Serial.print(temp, 1);
   Serial.print(",");
   Serial.print(humidity, 1);
   Serial.print(",");
   Serial.print(irradiance, 0);
   Serial.print(",");
-  Serial.println(estPower, 2);
+  Serial.println(power, 2);
 
-  delay(2000);  // DHT22 needs ~2 s between reads
+  delay(2000);  // DHT22 is slow, needs 2 sec between reads
 }
