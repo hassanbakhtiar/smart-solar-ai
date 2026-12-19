@@ -1,37 +1,69 @@
-# Smart Solar AI — IoT Based Solar Energy Prediction and Optimization System
+# Smart Solar AI
 
-## Phase 1: Arduino Uno simulator (current)
-Hardware owned: Arduino Uno R3, 3-pin DHT22 module (+, OUT, -), potentiometer,
+My project to predict how much power a solar panel will make, using
+temperature, humidity and sunlight. Building it step by step while
+studying AI Engineering at UNIMORE, Modena.
+
+## Phase 1 - Arduino Uno simulator (current)
+
+I don't have a real panel and light sensor yet, so for now:
+
+- a **potentiometer** acts as the sunlight (turn it = more/less sun)
+- a **DHT22** gives real temperature and humidity
+- the sketch estimates panel power and prints it over Serial as CSV
+
+Hardware I have: Arduino Uno R3, DHT22 module (3 pin), potentiometer,
 breadboard, jumper wires, USB cable.
-Not yet owned: ESP32, BH1750, OLED, relay.
+Still to buy: ESP32, BH1750 light sensor, OLED display, relay.
 
-### Wiring (USB unplugged while wiring) — rail version, 17 Dec 2026
-Hassan clarified he has more wires ("total 6 wires" meant 6 connected),
-so the standard 8-wire rail plan applies (a brief 6-wire direct variant
-with potentiometer on 3.3V was prepared and then superseded):
-- DHT22 pins in 10a (+), 11a (OUT), 12a (-); potentiometer in 20a, 21a, 22a
-- Arduino 5V -> (+) red rail; Arduino GND -> (-) blue rail
-  (rails are the side lines by the red/blue stripes, not holes like 1a)
-- (+) rail -> 10e; (-) rail -> 12e; 11e -> Arduino DIGITAL pin 2
-- (+) rail -> 20e; 21e (middle) -> A0; (-) rail -> 22e
-- Potentiometer simulates solar irradiance, full 0-1023 ADC range.
-- Hassan had 12e connected to Arduino 2 and 5V in 1a on 17 Dec (following
-  an earlier Claude chat); corrected to 11e -> D2 and 5V -> (+) rail.
-  On 17 Dec evening he confirmed each wire in turn (5V top +, GND top -,
-  10e->+8, 12e->-10, 11e->Arduino 2, 20e->+15, 21e->A0, then "AGAY" after
-  the 22e->-15 instruction), so wiring is treated as complete, not
-  photo-verified. USB power-on, library install, upload and Serial
-  output are next.
+### Wiring
 
-### Code
-`SolarSim_Uno/SolarSim_Uno.ino` — reads DHT22 (D2) + potentiometer (A0),
-estimates panel power, prints CSV lines at 115200 baud.
-Assumption to confirm: simulated panel rating 100 W (change PANEL_RATED_W).
-Libraries needed: DHT sensor library + Adafruit Unified Sensor.
+Power rails first: Uno 5V to the red (+) rail, GND to the blue (-)
+rail. Everything else takes power from the rails.
 
-### Later phases (planned)
-ESP32 migration, BH1750 light sensor, OLED, relay, cloud, dashboard, GitHub Pages.
+| Part | Connection |
+|---|---|
+| DHT22 + | (+) rail |
+| DHT22 OUT | D2 |
+| DHT22 - | (-) rail |
+| Potentiometer left | (+) rail |
+| Potentiometer middle | A0 |
+| Potentiometer right | (-) rail |
 
-### Open items
-- Confirm 11e -> D2 wire seated; potentiometer wiring; first Serial Monitor output.
-- Full original project spec (162-line paste) not received in full — only summary.
+On my breadboard the DHT22 sits in rows 10-12 and the potentiometer
+in rows 20-22.
+
+### Running it
+
+1. Install **DHT sensor library** (Adafruit) + **Adafruit Unified
+   Sensor** from the Arduino IDE Library Manager.
+2. Open `SolarSim_Uno/SolarSim_Uno.ino`, upload to the Uno.
+3. Serial Monitor at **115200** baud. Output looks like:
+
+```
+Temp_C,Humidity_%,Irradiance_Wm2,Est_Power_W
+24.6,41.2,512,49.83
+```
+
+The estimate assumes a 100 W panel (`PANEL_RATED_W` in the sketch,
+change it to your panel) and loses 0.4% per degree above 25 C.
+
+## Uno R4 WiFi + LDR version
+
+`SolarSim_UnoR4WiFi_LDR/` is the same idea on an Uno R4 WiFi, but
+with a real light reading from an LDR instead of the potentiometer.
+The LDR only gives a relative value, so it needs a quick calibration:
+cover it fully, note the raw value, shine a torch on it, note that
+value, and put both numbers in the sketch. A BH1750 will replace it
+later for proper lux readings. WiFi/cloud comes after the sensors
+work over Serial.
+
+## Roadmap
+
+- [x] Phase 1: Uno simulator (DHT22 + potentiometer)
+- [ ] ESP32 migration
+- [ ] BH1750 real light sensor
+- [ ] OLED display
+- [ ] Relay load switching
+- [ ] Cloud upload + dashboard
+- [ ] ML model for power prediction
